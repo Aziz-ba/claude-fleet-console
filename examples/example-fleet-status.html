@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fleet Status</title>
+<meta name="claude:search" content="A status dashboard for a multi-session Claude Code fleet. Shows which sessions are running, what each is doing, and any decision waiting on the user, with tap-to-answer buttons that send the user's choice straight to Claude instead of making them type it in chat. Looks like a simple ops/monitoring dashboard with status badges and a highlighted decisions list.">
+<style>
+  :root {
+    --bg: #0b0d10;
+    --panel: #14171b;
+    --panel-2: #1b1f24;
+    --border: #262b31;
+    --text: #e8eaed;
+    --muted: #9aa3ad;
+    --accent: #5b8cff;
+    --amber: #e8a33d;
+    --green: #3ecf8e;
+    --red: #e8554d;
+    --grey: #6b7280;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    padding: 28px 16px 90px;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  header { margin-bottom: 24px; }
+  h1 { font-size: clamp(19px, 5vw, 22px); margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; line-height: 1.4; }
+  .updated { color: var(--muted); font-size: 12px; margin-top: 8px; }
+
+  .decisions {
+    background: var(--panel-2);
+    border: 1px solid var(--amber);
+    border-radius: 12px;
+    padding: 16px 16px 18px;
+    margin-bottom: 24px;
+  }
+  .decisions h2 {
+    font-size: 13.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--amber);
+    margin: 0 0 14px;
+  }
+  .decision-item {
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
+  }
+  .decision-item:first-of-type { border-top: none; padding-top: 0; }
+  .decision-text { font-size: 14.5px; line-height: 1.5; }
+  .decision-text b { color: var(--text); }
+  .decision-tag {
+    display: inline-block;
+    font-size: 11px;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1px 6px;
+    margin-top: 8px;
+  }
+  .none { color: var(--green); font-size: 14.5px; }
+
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .choice-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+    min-width: 120px;
+    padding: 10px 14px;
+    border-radius: 9px;
+    border: 1px solid var(--accent);
+    background: rgba(91,140,255,0.12);
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    -webkit-appearance: none;
+  }
+  .choice-btn:active { background: rgba(91,140,255,0.25); }
+  .choice-btn:disabled { opacity: 0.45; cursor: default; }
+  .choice-btn.danger { border-color: var(--red); color: var(--red); background: rgba(232,85,77,0.1); }
+  .choice-status {
+    font-size: 12.5px;
+    color: var(--green);
+    margin-top: 8px;
+    min-height: 16px;
+  }
+  .fallback-note {
+    display: none;
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-top: 10px;
+    font-style: italic;
+  }
+
+  .section-title {
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin: 0 0 12px;
+  }
+
+  .sessions { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 16px;
+  }
+  .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .card-title { font-size: 15px; font-weight: 600; }
+  .badge {
+    font-size: 11.5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge.working { background: rgba(62,207,142,0.15); color: var(--green); }
+  .badge.idle { background: rgba(107,114,128,0.18); color: var(--grey); }
+  .badge.blocked { background: rgba(232,85,77,0.15); color: var(--red); }
+  .card-desc { color: var(--muted); font-size: 13.5px; margin-top: 8px; line-height: 1.5; }
+  .card-meta { color: var(--muted); font-size: 11.5px; margin-top: 10px; word-break: break-word; }
+
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 20px; }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  @media (max-width: 420px) {
+    body { padding: 20px 12px 90px; }
+    .decisions { padding: 14px 12px 16px; }
+    .card { padding: 14px 14px; }
+    .choice-btn { min-width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🗂️ Fleet Status</h1>
+    <div class="sub">Plain-language view of the hub's running sessions. Tap a button below to send your answer straight to Claude — no need to switch back to chat.</div>
+    <div class="updated">Last updated: 2026-12-16, 18:40 (fictional example)</div>
+  </header>
+
+  <div class="decisions">
+    <h2>⚠ Waiting on you</h2>
+
+    <div class="decision-item" id="d-repo">
+      <div class="decision-text">
+        <b>Push the new "weekly-digest" repo as public?</b> — the newsletter
+        worker finished the starter template and wants to push it to GitHub.
+        It's ready, but creating a public repo is a hard-stop action.
+        <div class="decision-tag">newsletter-digest</div>
+        <div class="choices">
+          <button class="choice-btn" data-text="Yes, push weekly-digest as a public repo.">Yes, make it public</button>
+          <button class="choice-btn danger" data-text="No, keep weekly-digest private for now.">Keep it private</button>
+        </div>
+        <div class="choice-status"></div>
+        <div class="fallback-note">Buttons unavailable in this view — just tell Claude in chat instead.</div>
+      </div>
+    </div>
+
+    <div class="decision-item" id="d-cleanup">
+      <div class="decision-text">
+        <b>Delete 14 stale branches on infra-watch?</b> — all merged more than
+        30 days ago. Deleting a branch is reversible from reflog for a while,
+        but still a destructive action, so it waits for you.
+        <div class="decision-tag">infra-watch</div>
+        <div class="choices">
+          <button class="choice-btn" data-text="Yes, delete the 14 stale merged branches on infra-watch.">Yes, delete them</button>
+          <button class="choice-btn danger" data-text="No, leave the branches on infra-watch alone.">Leave them</button>
+        </div>
+        <div class="choice-status"></div>
+        <div class="fallback-note">Buttons unavailable in this view — just tell Claude in chat instead.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">Sessions</div>
+  <div class="sessions">
+
+    <div class="card">
+      <div class="card-top">
+        <div class="card-title">Newsletter digest</div>
+        <span class="badge idle">idle, waiting on you</span>
+      </div>
+      <div class="card-desc">Built a starter template that turns a list of RSS feeds into a weekly email digest. Code and tests are done; blocked on the public-repo decision above.</div>
+      <div class="card-meta">folder: newsletter-digest</div>
+    </div>
+
+    <div class="card">
+      <div class="card-top">
+        <div class="card-title">Infra watch</div>
+        <span class="badge idle">idle, waiting on you</span>
+      </div>
+      <div class="card-desc">Nightly sweep of the org's repos for stale branches, oversized dependencies, and failing scheduled workflows. Found 14 merged branches older than 30 days; blocked on the deletion decision above.</div>
+      <div class="card-meta">folder: infra-watch</div>
+    </div>
+
+    <div class="card">
+      <div class="card-top">
+        <div class="card-title">Scraper bot</div>
+        <span class="badge working">active</span>
+      </div>
+      <div class="card-desc">Rebuilding the product-pricing scraper after the target site changed its markup. Currently reverse-engineering the new page structure; no decision needed yet.</div>
+      <div class="card-meta">folder: scraper-bot</div>
+    </div>
+
+  </div>
+
+  <footer>
+    Tap a button above to send that answer straight to Claude. If buttons don't light up, just tell Claude in chat instead.
+  </footer>
+</div>
+<script>
+(async () => {
+  const fallbackOff = () => {
+    document.querySelectorAll('.choices').forEach(el => el.style.display = 'none');
+    document.querySelectorAll('.fallback-note').forEach(el => el.style.display = 'block');
+  };
+
+  let comments;
+  try {
+    comments = await claude.use('comments');
+  } catch (e) {
+    comments = null;
+  }
+  if (!comments) { fallbackOff(); return; }
+
+  let can;
+  try {
+    can = await comments.canSendToClaude();
+  } catch (e) {
+    can = 'off';
+  }
+  if (can !== 'available') { fallbackOff(); return; }
+
+  document.querySelectorAll('.choice-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const item = btn.closest('.decision-item');
+      const text = btn.dataset.text;
+      const buttons = item.querySelectorAll('.choice-btn');
+      const statusEl = item.querySelector('.choice-status');
+      buttons.forEach(b => b.disabled = true);
+      statusEl.textContent = 'Sending…';
+      try {
+        const anchor = await comments.anchorFor(item);
+        await comments.sendToClaude({ anchor, text });
+        statusEl.textContent = 'Sent: "' + text + '" ✓';
+      } catch (e) {
+        statusEl.textContent = 'Could not send — tell Claude in chat instead: "' + text + '"';
+        buttons.forEach(b => b.disabled = false);
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>

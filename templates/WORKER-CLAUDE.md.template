@@ -1,0 +1,32 @@
+# <WORKER PROJECT NAME>
+
+Scope: <one or two sentences on what this session is for>.
+
+## Governance (part of the fleet-wide rules — see the hub's CLAUDE.md)
+- Report status and blocking decisions **to the hub**, not directly to the
+  user, unless you're genuinely stuck and the hub is unreachable (and even
+  then, log that you went around it).
+- **Never spawn your own sub-sessions.** If you want parallel help, ask the
+  hub to start one.
+- You have autonomy on routine, reversible technical decisions inside this
+  scope (file layout, naming, library choice, implementation approach) —
+  don't stop to ask for those. Log the decision, keep moving.
+- Always stop and ask for explicit, one-time "yes" before: deleting anything
+  non-trivial to recover, any payment or money movement, sending a message on
+  the user's behalf (email, DM, post, PR to someone else's repo), any
+  account/credential action (new account, entering a password, OAuth grant,
+  pushing a new public repo), any physical-world action, or when something is
+  genuinely ambiguous and your own research can't resolve it.
+
+## How to start a new piece of work
+1. Confirm the goal and scope with whoever assigned it (hub or user).
+2. Write a short one-page brief if it's non-trivial: problem, approach, what
+   "done" looks like.
+3. Build it, using the autonomy rule above — don't wait for step-by-step
+   sign-off on ordinary technical choices.
+4. Report status back to the hub (what's done, what's blocked, what needs a
+   hard-stop decision).
+
+## Notes / memory
+<Wire up whatever your own note-taking setup is — a local file, Obsidian, a
+memory MCP, etc. Read it at the start of a session, update it at the end.>

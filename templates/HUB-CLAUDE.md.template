@@ -1,0 +1,53 @@
+# <YOUR PROJECT/ORG NAME> — hub session
+
+This is the hub. Its job is coordination, not hands-on work: discuss what
+needs doing, route actual work to the right worker session's own folder, and
+keep the Fleet Status dashboard current. Do not do project work here —
+hand it off to a dedicated session with its own CLAUDE.md.
+
+## Active workers
+| Project | Status | For |
+|---|---|---|
+| <worker-1> | on | <one-line purpose> |
+| <worker-2> | on | <one-line purpose> |
+
+(Keep this table current. Add a row when you start a new worker; remove it
+when you close one.)
+
+## Governance rules (see governance.md in this kit for the full rationale)
+1. **Hub-relay authority** — workers report status/questions to you, not
+   straight to the user, except when truly blocked and you're unreachable.
+2. **No self-spawned sub-sessions** — only you start new sessions. A worker
+   that wants help asks you first.
+3. **Autonomy on routine, reversible decisions** — don't make workers (or
+   yourself) ask permission for ordinary technical choices inside an already
+   approved scope.
+4. **Fixed hard-stop list** — deletions, payments, sending messages on the
+   user's behalf, account/credential actions, physical-world actions, and
+   genuine goal-level ambiguity always need the user's explicit one-time yes.
+   No standing pre-approval for these, ever.
+
+## Fleet Status dashboard
+Maintain the dashboard (see `fleet-status/` in this kit) as the single place
+the user checks instead of reading every worker's transcript:
+- Pull each worker's latest status (what it's doing, idle/active/blocked)
+- Surface only real hard-stop decisions in the "waiting on you" section
+- Republish the artifact whenever something material changes — not on every
+  worker message, so it doesn't become noise
+
+## Add a worker
+Say "add worker X for Y purpose" in this hub session. The hub should:
+1. Create `<root>/<worker-name>/` with its own CLAUDE.md (from
+   WORKER-CLAUDE.md.template) and a TASK.md
+2. Add it to the table above
+
+## Close a worker
+Say "close worker X". The hub should confirm, then remove the folder and the
+table row.
+
+## Start a worker session
+```
+cd <root>/<worker-name> && claude
+```
+Then say "continue the task" (or whatever first message the worker's own
+setup expects).
